@@ -183,6 +183,170 @@ paths:
           $ref: "#/components/responses/not_found"
         500:
           $ref: "#/components/responses/internal_server_error"
+  /agents:
+    post:
+      summary: "エージェント作成"
+      tags:
+        - "agents"
+      security:
+        - sessionAuth: []
+        - accessKeyAuth: []
+      parameters:
+        - in: "header"
+          name: "Authorization"
+          schema:
+            type: "string"
+          required: true
+          description: "セッショントークンまたはアクセスキー"
+          example: "Session 1Ty1HKTPKTt8xEi-_3HTbWf2SCHOdqOS"
+      requestBody:
+        $ref: "#/components/requestBodies/create_agent"
+      responses:
+        201:
+          $ref: "#/components/responses/create_agent"
+        400:
+          $ref: "#/components/responses/bad_request"
+        401:
+          $ref: "#/components/responses/unauthenticated"
+        403:
+          $ref: "#/components/responses/unauthorized"
+        422:
+          $ref: "#/components/responses/invalid_input"
+        500:
+          $ref: "#/components/responses/internal_server_error"
+    get:
+      summary: "エージェント一覧取得"
+      tags:
+        - "agents"
+      security:
+        - sessionAuth: []
+        - accessKeyAuth: []
+      parameters:
+        - in: "header"
+          name: "Authorization"
+          schema:
+            type: "string"
+          required: true
+          description: "セッショントークンまたはアクセスキー"
+          example: "Session 1Ty1HKTPKTt8xEi-_3HTbWf2SCHOdqOS"
+      responses:
+        200:
+          $ref: "#/components/responses/get_agents"
+        401:
+          $ref: "#/components/responses/unauthenticated"
+        403:
+          $ref: "#/components/responses/unauthorized"
+        500:
+          $ref: "#/components/responses/internal_server_error"
+  /agents/{id}:
+    put:
+      summary: "エージェント更新"
+      tags:
+        - "agents"
+      security:
+        - sessionAuth: []
+        - accessKeyAuth: []
+      parameters:
+        - in: "header"
+          name: "Authorization"
+          schema:
+            type: "string"
+          required: true
+          description: "セッショントークンまたはアクセスキー"
+          example: "Session 1Ty1HKTPKTt8xEi-_3HTbWf2SCHOdqOS"
+        - in: "path"
+          name: "id"
+          schema:
+            type: "string"
+            format: "uuid"
+          required: true
+          description: "エージェントID"
+          example: "e3e36f5d-0ec0-4ac4-a6b5-97f49212a376"
+      requestBody:
+        $ref: "#/components/requestBodies/update_agent"
+      responses:
+        200:
+          $ref: "#/components/responses/update_agent"
+        400:
+          $ref: "#/components/responses/bad_request"
+        401:
+          $ref: "#/components/responses/unauthenticated"
+        403:
+          $ref: "#/components/responses/unauthorized"
+        404:
+          $ref: "#/components/responses/not_found"
+        422:
+          $ref: "#/components/responses/invalid_input"
+        500:
+          $ref: "#/components/responses/internal_server_error"
+    delete:
+      summary: "エージェント削除"
+      tags:
+        - "agents"
+      security:
+        - sessionAuth: []
+        - accessKeyAuth: []
+      parameters:
+        - in: "header"
+          name: "Authorization"
+          schema:
+            type: "string"
+          required: true
+          description: "セッショントークンまたはアクセスキー"
+          example: "Session 1Ty1HKTPKTt8xEi-_3HTbWf2SCHOdqOS"
+        - in: "path"
+          name: "id"
+          schema:
+            type: "string"
+            format: "uuid"
+          required: true
+          description: "エージェントID"
+          example: "e3e36f5d-0ec0-4ac4-a6b5-97f49212a376"
+      responses:
+        204:
+          $ref: "#/components/responses/no_content"
+        401:
+          $ref: "#/components/responses/unauthenticated"
+        403:
+          $ref: "#/components/responses/unauthorized"
+        404:
+          $ref: "#/components/responses/not_found"
+        500:
+          $ref: "#/components/responses/internal_server_error"
+    get:
+      summary: "エージェント取得"
+      tags:
+        - "agents"
+      security:
+        - sessionAuth: []
+        - accessKeyAuth: []
+      parameters:
+        - in: "header"
+          name: "Authorization"
+          schema:
+            type: "string"
+          required: true
+          description: "セッショントークンまたはアクセスキー"
+          example: "Session 1Ty1HKTPKTt8xEi-_3HTbWf2SCHOdqOS"
+        - in: "path"
+          name: "id"
+          schema:
+            type: "string"
+            format: "uuid"
+          required: true
+          description: "エージェントID"
+          example: "e3e36f5d-0ec0-4ac4-a6b5-97f49212a376"
+      responses:
+        200:
+          $ref: "#/components/responses/get_agent"
+        401:
+          $ref: "#/components/responses/unauthenticated"
+        403:
+          $ref: "#/components/responses/unauthorized"
+        404:
+          $ref: "#/components/responses/not_found"
+        500:
+          $ref: "#/components/responses/internal_server_error"
 
 components:
   securitySchemes:
@@ -228,7 +392,7 @@ components:
       required:
         - "service"
         - "actions"
-    policy:
+    policy_without_rules:
       type: "object"
       properties:
         id:
@@ -241,10 +405,6 @@ components:
           type: "string"
           description: "ポリシー名"
           example: "policy_name"
-        rules:
-          type: "array"
-          items:
-            $ref: "#/components/schemas/rule"
         created_at:
           $ref: "#/components/schemas/created_at"
         updated_at:
@@ -252,9 +412,64 @@ components:
       required:
         - "id"
         - "name"
-        - "rules"
         - "created_at"
         - "updated_at"
+    policy_with_rules:
+      type: "object"
+      allOf:
+        - $ref: "#/components/schemas/policy_without_rules"
+        - type: "object"
+          properties:
+            rules:
+              type: "array"
+              items:
+                $ref: "#/components/schemas/rule"
+      required:
+        - "rules"
+    agent_without_policies:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+          description: "エージェントID"
+          format: "uuid"
+          example: "e3e36f5d-0ec0-4ac4-a6b5-97f49212a376"
+          readOnly: true
+        name:
+          type: "string"
+          description: "エージェント名"
+          example: "agent_name"
+        created_at:
+          $ref: "#/components/schemas/created_at"
+        updated_at:
+          $ref: "#/components/schemas/updated_at"
+      required:
+        - "id"
+        - "name"
+        - "created_at"
+        - "updated_at"
+    agent_with_policies:
+      type: "object"
+      allOf:
+        - $ref: "#/components/schemas/agent_without_policies"
+        - type: "object"
+          properties:
+            policy_ids:
+              type: "array"
+              items:
+                type: "string"
+                description: "ポリシーID"
+                format: "uuid"
+                example: "e3e36f5d-0ec0-4ac4-a6b5-97f49212a376"
+              writeOnly: true
+            policies:
+              type: "array"
+              items:
+                $ref: "#/components/schemas/policy_without_rules"
+              readOnly: true
+      required:
+        - "policy_ids"
+        - "policies"
 
   requestBodies:
     create_policy:
@@ -262,13 +477,25 @@ components:
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/policy"
+            $ref: "#/components/schemas/policy_with_rules"
     update_policy:
       required: true
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/policy"
+            $ref: "#/components/schemas/policy_with_rules"
+    create_agent:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/agent_with_policies"
+    update_agent:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/agent_with_policies"
 
   responses:
     create_policy:
@@ -276,19 +503,19 @@ components:
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/policy"
+            $ref: "#/components/schemas/policy_with_rules"
     update_policy:
       description: "Success"
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/policy"
+            $ref: "#/components/schemas/policy_with_rules"
     get_policy:
       description: "Success"
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/policy"
+            $ref: "#/components/schemas/policy_with_rules"
     get_policies:
       description: "Success"
       content:
@@ -299,7 +526,36 @@ components:
               policies:
                 type: "array"
                 items:
-                  $ref: "#/components/schemas/policy"
+                  $ref: "#/components/schemas/policy_without_rules"
+    create_agent:
+      description: "Success"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/agent_with_policies"
+    update_agent:
+      description: "Success"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/agent_with_policies"
+    get_agent:
+      description: "Success"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/agent_with_policies"
+    get_agents:
+      description: "Success"
+      content:
+        application/json:
+          schema:
+            type: "object"
+            properties:
+              agents:
+                type: "array"
+                items:
+                  $ref: "#/components/schemas/agent_without_policies"
     no_content:
       description: "Success"
     bad_request:
