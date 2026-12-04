@@ -347,6 +347,75 @@ paths:
           $ref: "#/components/responses/not_found"
         500:
           $ref: "#/components/responses/internal_server_error"
+  /agents/{id}/token:
+    post:
+      summary: "トークン生成"
+      tags:
+        - "token"
+      security:
+        - sessionAuth: []
+        - accessKeyAuth: []
+      parameters:
+        - in: "header"
+          name: "Authorization"
+          schema:
+            type: "string"
+          required: true
+          description: "セッショントークンまたはアクセスキー"
+          example: "Session 1Ty1HKTPKTt8xEi-_3HTbWf2SCHOdqOS"
+        - in: "path"
+          name: "id"
+          schema:
+            type: "string"
+            format: "uuid"
+          required: true
+          description: "エージェントID"
+          example: "e3e36f5d-0ec0-4ac4-a6b5-97f49212a376"
+      responses:
+        200:
+          $ref: "#/components/responses/generate_token"
+        401:
+          $ref: "#/components/responses/unauthenticated"
+        403:
+          $ref: "#/components/responses/unauthorized"
+        404:
+          $ref: "#/components/responses/not_found"
+        500:
+          $ref: "#/components/responses/internal_server_error"
+    delete:
+      summary: "トークン削除"
+      tags:
+        - "token"
+      security:
+        - sessionAuth: []
+        - accessKeyAuth: []
+      parameters:
+        - in: "header"
+          name: "Authorization"
+          schema:
+            type: "string"
+          required: true
+          description: "セッショントークンまたはアクセスキー"
+          example: "Session 1Ty1HKTPKTt8xEi-_3HTbWf2SCHOdqOS"
+        - in: "path"
+          name: "id"
+          schema:
+            type: "string"
+            format: "uuid"
+          required: true
+          description: "エージェントID"
+          example: "e3e36f5d-0ec0-4ac4-a6b5-97f49212a376"
+      responses:
+        204:
+          $ref: "#/components/responses/no_content"
+        401:
+          $ref: "#/components/responses/unauthenticated"
+        403:
+          $ref: "#/components/responses/unauthorized"
+        404:
+          $ref: "#/components/responses/not_found"
+        500:
+          $ref: "#/components/responses/internal_server_error"
 
 components:
   securitySchemes:
@@ -470,6 +539,15 @@ components:
       required:
         - "policy_ids"
         - "policies"
+    credential:
+      type: "object"
+      properties:
+        token:
+          type: "string"
+          description: "トークン"
+          example: "1Ty1HKTPKTt8xEi-_3HTbWf2SCHOdqOS"
+      required:
+        - "token"
 
   requestBodies:
     create_policy:
@@ -556,6 +634,12 @@ components:
                 type: "array"
                 items:
                   $ref: "#/components/schemas/agent_without_policies"
+    generate_token:
+      description: "Success"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/credential"
     no_content:
       description: "Success"
     bad_request:
