@@ -16,7 +16,7 @@
 | policies | ポリシー情報 |
 | agents | エージェント情報 |
 | policy_assignments | エージェントへのポリシー割り当て情報 |
-| tokens | トークン情報 |
+| credentials | 認証情報 |
 
 ### 1.3. ER図
 
@@ -60,10 +60,10 @@ erDiagram
     CHAR policy_id FK
   }
 
-  tokens {
+  credentials {
     CHAR id PK
     CHAR agent_id FK
-    BINARY token
+    CHAR token
   }
 
   services ||--|{ actions: ""
@@ -71,7 +71,7 @@ erDiagram
   policies ||--o{ rules: ""
   policies ||--o{ policy_assignments: ""
   agents ||--o{ policy_assignments: ""
-  agents ||--o| tokens: ""
+  agents ||--o| credentials: ""
 ```
 
 ## 2. テーブル定義
@@ -209,13 +209,13 @@ erDiagram
 | fk_policy_assignments_agent_id | agent_id |
 | fk_policy_assignments_policy_id | policy_id |
 
-### 2.7. tokens
+### 2.7. credentials
 
 | カラム名 | データ型 | NOT NULL | 既定値 | 制約 | 説明 |
 | ----- | ----- | :-----: | -----| ----- | ----- |
 | id | CHAR(36) | ○ | - | PK | ID |
 | agent_id | CHAR(36) | ○ | - | FK, UQ | エージェントID |
-| token | BINARY(32) | ○ | - | UQ | トークン |
+| token | CHAR(60) | ○ | - | UQ | トークン |
 | created_at | DATETIME(6) | ○ | CURRENT_TIMESTAMP(6) | - | 作成日時 |
 | updated_at | DATETIME(6) | ○ | CURRENT_TIMESTAMP(6)<br />ON UPDATE CURRENT_TIMESTAMP(6) | - | 更新日時 |
 
@@ -224,14 +224,14 @@ erDiagram
 | キー | インデックス名 | カラム名 |
 | ----- | ----- | ----- |
 | PK | - | id |
-| UQ | uq_tokens_agent_id | agent_id |
-| UQ | uq_tokens_token | token |
+| UQ | uq_credentials_agent_id | agent_id |
+| UQ | uq_credentials_token | token |
 
 **外部制約**
 
 | 制約名 | カラム名 |
 | ----- | ----- |
-| fk_tokens_agent_id | agent_id |
+| fk_credentials_agent_id | agent_id |
 
 ---
 
