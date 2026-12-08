@@ -416,6 +416,36 @@ paths:
           $ref: "#/components/responses/not_found"
         500:
           $ref: "#/components/responses/internal_server_error"
+  /access-decision:
+    post:
+      summary: "アクセス判定"
+      tags:
+        - "access-decision"
+      security:
+        - accessKeyAuth: []
+      parameters:
+        - in: "header"
+          name: "Authorization"
+          schema:
+            type: "string"
+          required: true
+          description: "アクセスキー"
+          example: "AccessKey 1Ty1HKTPKTt8xEi-_3HTbWf2SCHOdqOS"
+      requestBody:
+        $ref: "#/components/requestBodies/decide-access"
+      responses:
+        200:
+          $ref: "#/components/responses/decide-access"
+        400:
+          $ref: "#/components/responses/bad_request"
+        401:
+          $ref: "#/components/responses/unauthenticated"
+        403:
+          $ref: "#/components/responses/unauthorized"
+        422:
+          $ref: "#/components/responses/invalid_input"
+        500:
+          $ref: "#/components/responses/internal_server_error"
 
 components:
   securitySchemes:
@@ -548,6 +578,41 @@ components:
           example: "1Ty1HKTPKTt8xEi-_3HTbWf2SCHOdqOS"
       required:
         - "token"
+    access_request:
+      type: "object"
+      properties:
+        host:
+          type: "string"
+          description: "ホスト"
+          example: "storage"
+        http_method:
+          type: "string"
+          description: "HTTPメソッド"
+          example: "GET"
+        path:
+          type: "string"
+          description: "パス"
+          example: "/volume"
+        resource:
+          type: "string"
+          description: "リソース"
+          example: "volume:volume01"
+      required:
+        - "host"
+        - "http_method"
+        - "path"
+        - "resource"
+    account:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+          description: アカウントエージェントID"
+          format: "uuid"
+          example: "e3e36f5d-0ec0-4ac4-a6b5-97f49212a376"
+          readOnly: true
+      required:
+        - "id"
 
   requestBodies:
     create_policy:
@@ -574,6 +639,12 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/agent_with_policies"
+    decide-access:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/access_request"
 
   responses:
     create_policy:
@@ -640,6 +711,12 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/credential"
+    decide-access:
+      description: "Success"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/account"
     no_content:
       description: "Success"
     bad_request:
