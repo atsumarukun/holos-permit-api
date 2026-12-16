@@ -1,8 +1,6 @@
 package api
 
-import (
-	"os"
-)
+import "os"
 
 type serverConfig struct {
 	database databaseConfig

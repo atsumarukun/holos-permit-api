@@ -3,11 +3,11 @@ package handler
 import (
 	"net/http"
 
-	"github.com/gin-gonic/gin"
+	"github.com/labstack/echo/v5"
 )
 
 type HealthHandler interface {
-	Check(*gin.Context)
+	Check(*echo.Context) error
 }
 
 type healthHandler struct{}
@@ -16,6 +16,6 @@ func NewHealthHandler() HealthHandler {
 	return &healthHandler{}
 }
 
-func (h *healthHandler) Check(c *gin.Context) {
-	c.Status(http.StatusNoContent)
+func (h *healthHandler) Check(c *echo.Context) error {
+	return c.NoContent(http.StatusNoContent)
 }
