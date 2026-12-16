@@ -9,7 +9,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/gin-gonic/gin"
+	"github.com/labstack/echo/v5"
 )
 
 func Serve() {
@@ -22,12 +22,12 @@ func Serve() {
 
 	inject(db)
 
-	r := gin.Default()
-	registerRouter(r)
+	e := echo.New()
+	registerRouter(e)
 
 	srv := &http.Server{
 		Addr:              ":8000",
-		Handler:           r,
+		Handler:           e,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
