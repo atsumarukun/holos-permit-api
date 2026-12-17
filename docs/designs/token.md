@@ -10,7 +10,7 @@
 
 | ドキュメント | 内容 |
 | ----- | ----- |
-| [概要仕様書](../specs/overview.md) | システム全体の構成および認可方式 |
+| [概要仕様書](../specs/overview.md) | システム全体の構成及び認可方式 |
 | [トークン 機能仕様書](../specs/token.md) | 機能要件及び非機能要件 |
 | [API仕様書（SwaggerUI）](https://atsumarukun.github.io/holos-permit-api/) | エンドポイント、リクエスト、レスポンスの定義 |
 
