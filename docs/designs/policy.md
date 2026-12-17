@@ -10,7 +10,7 @@
 
 | ドキュメント | 内容 |
 | ----- | ----- |
-| [概要仕様書](../specs/overview.md) | システム全体の構成および認可方式 |
+| [概要仕様書](../specs/overview.md) | システム全体の構成及び認可方式 |
 | [ポリシー 機能仕様書](../specs/policy.md) | 機能要件及び非機能要件 |
 | [API仕様書（SwaggerUI）](https://atsumarukun.github.io/holos-permit-api/) | エンドポイント、リクエスト、レスポンスの定義 |
 
@@ -22,6 +22,8 @@
 - ポリシーの入力検証
 - ポリシーとサービス、アクション及びリソースの関連付け
 - ポリシー削除時のエージェント割り当ての削除
+- ポリシーの所有者管理
+- ポリシー操作時の所有者検証
 
 #### 1.3.2. 除外項目
 
@@ -33,6 +35,10 @@
 
 ポリシーに関するリクエストを受け付け、ポリシーの作成・取得・更新・削除・一覧取得を行う.
 
+ポリシーに対するすべての操作は、認可に成功した場合のみ許可する. 認可処理は認証・認可ミドルウェアで実施し、認可に成功したリクエストのみハンドラーで受け付ける.
+
+ポリシーの作成時には、呼び出し元のアカウントIDを所有者として登録する. ポリシーの取得・更新・削除では、ポリシーID及び呼び出し元のアカウントIDを条件として対象ポリシーを取得する. これにより、所有者以外による操作を禁止する.
+
 ポリシーの作成及び更新では、入力されたポリシー名及びサービス・アクションの組み合わせを検証し、問題がなければポリシーを保存する.
 
 ポリシーの削除では、対象ポリシーに関連付けられているエージェントとの割り当ても削除する.
@@ -43,40 +49,46 @@
 
 ポリシー作成リクエストを受け付け、入力内容を検証したうえでポリシーを登録する.
 
+ポリシーの作成時には、呼び出し元のアカウントIDを所有者として設定する.
+
 **シーケンス図**
 
 ```mermaid
 sequenceDiagram
   participant Client as クライアント
+  participant Middleware as 認証・認可ミドルウェア
   participant Handler as ハンドラー
   participant UseCase as ユースケース
   participant Domain as ドメイン
   participant Repository as リポジトリ
 
-  Client->>Handler: ① ポリシー作成リクエスト
-  Handler->>UseCase: ② ポリシー作成
-  UseCase->>Domain: ③ ルール生成
-  Domain->>Domain: ④ ID生成
-  Domain-->>UseCase: ⑤ ルールオブジェクト
-  UseCase->>Domain: ⑥ ルール検証
-  Domain->>Repository: ⑦ サービス・アクション取得
-  Repository-->>Domain: ⑧ 取得結果
-  Domain-->>UseCase: ⑨ 検証結果
-  UseCase->>Domain: ⑩ ポリシー生成
-  Domain->>Domain: ⑪ 入力値検証・ID生成
-  Domain-->>UseCase: ⑫ ポリシーオブジェクト
-  UseCase->>Repository: ⑬ ポリシー登録
-  Repository-->>UseCase: ⑭ 登録結果
-  UseCase-->>Handler: ⑮ 処理結果
-  Handler-->>Client: ⑯ レスポンス
+  Client->>Middleware: ① ポリシー作成リクエスト
+  Middleware->>Middleware: ② 認証・認可
+  Middleware->>Handler: ③ 認可結果
+  Handler->>UseCase: ④ アカウントID・作成内容
+  UseCase->>Domain: ⑤ ルール生成
+  Domain->>Domain: ⑥ ID生成
+  Domain-->>UseCase: ⑦ ルールオブジェクト
+  UseCase->>Domain: ⑧ ルール検証
+  Domain->>Repository: ⑨ サービス・アクション取得
+  Repository-->>Domain: ⑩ 取得結果
+  Domain-->>UseCase: ⑪ 検証結果
+  UseCase->>Domain: ⑫ ポリシー生成
+  Domain->>Domain: ⑬ 入力値検証・ID生成
+  Domain-->>UseCase: ⑭ ポリシーオブジェクト
+  UseCase->>Repository: ⑮ ポリシー登録
+  Repository-->>UseCase: ⑯ 登録結果
+  UseCase-->>Handler: ⑰ 処理結果
+  Handler-->>Client: ⑱ レスポンス
 ```
 
 #### 2.2.2. ハンドラー処理
 
 1. リクエストを受け付ける
 2. リクエストからポリシー名及びルールを取得する
-3. ポリシー作成ユースケースを呼び出す
-4. 処理結果に応じたレスポンスを返却する
+3. 認証・認可ミドルウェアからアカウントIDを取得する
+4. ポリシー作成ユースケースを呼び出す
+5. 処理結果に応じたレスポンスを返却する
 
 #### 2.2.3. ユースケース処理
 
@@ -118,49 +130,53 @@ sequenceDiagram
 
 #### 2.3.1. 処理概要
 
-指定されたIDに対応するポリシーを取得する.
+指定されたID及び呼び出し元のアカウントIDに対応するポリシーを取得する.
 
 **シーケンス図**
 
 ```mermaid
 sequenceDiagram
   participant Client as クライアント
+  participant Middleware as 認証・認可ミドルウェア
   participant Handler as ハンドラー
   participant UseCase as ユースケース
   participant Repository as リポジトリ
 
-  Client->>Handler: ① ポリシー取得リクエスト
-  Handler->>UseCase: ② ポリシーID
-  UseCase->>Repository: ③ ポリシー取得
-  Repository-->>UseCase: ④ 取得結果
-  UseCase-->>Handler: ⑤ 処理結果
-  Handler-->>Client: ⑥ レスポンス
+  Client->>Middleware: ① ポリシー取得リクエスト
+  Middleware->>Middleware: ② 認証・認可
+  Middleware->>Handler: ③ 認可結果
+  Handler->>UseCase: ④ ポリシーID・アカウントID
+  UseCase->>Repository: ⑤ ポリシー取得
+  Repository-->>UseCase: ⑥ 取得結果
+  UseCase-->>Handler: ⑦ 処理結果
+  Handler-->>Client: ⑧ レスポンス
 ```
 
 #### 2.3.2. ハンドラー処理
 
 1. リクエストを受け付ける
 2. パスパラメータからポリシーIDを取得する
-3. ポリシー取得ユースケースを呼び出す
-4. 処理結果に応じたレスポンスを返却する
+3. 認証・認可ミドルウェアからアカウントIDを取得する
+4. ポリシー取得ユースケースを呼び出す
+5. 処理結果に応じたレスポンスを返却する
 
 #### 2.3.3. ユースケース処理
 
-1. ポリシーIDを受け取る
+1. ポリシーID及びアカウントIDを受け取る
 2. 対象のポリシーを取得する
 3. 対象のポリシーが存在しない場合はエラーとする
 4. 取得したポリシーを返却する
 
 #### 2.3.4. リポジトリ処理
 
-1. 指定されたIDに対応するポリシーを取得する
+1. 指定されたID及びアカウントIDに対応するポリシーを取得する
 2. 取得したポリシーをドメインオブジェクトに変換して返却する
 
 ### 2.4. ポリシーの更新処理
 
 #### 2.4.1. 処理概要
 
-指定されたIDに対応するポリシーを更新する.
+指定されたID及び呼び出し元のアカウントIDに対応するポリシーを更新する.
 
 更新時には、許可ルールをすべて指定し、既存の定義を指定された内容に置き換える.
 
@@ -169,28 +185,31 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
   participant Client as クライアント
+  participant Middleware as 認証・認可ミドルウェア
   participant Handler as ハンドラー
   participant UseCase as ユースケース
   participant Domain as ドメイン
   participant Repository as リポジトリ
 
-  Client->>Handler: ① ポリシー更新リクエスト
-  Handler->>UseCase: ② ポリシーID・更新内容
-  UseCase->>Repository: ③ ポリシー取得
-  Repository-->>UseCase: ④ 取得結果
-  UseCase->>Domain: ⑤ ルール更新
-  Domain-->>UseCase: ⑥ 更新済みポリシー
-  UseCase->>Domain: ⑦ ルール検証
-  Domain->>Repository: ⑧ サービス・アクション取得
-  Repository-->>Domain: ⑨ 取得結果
-  Domain-->>UseCase: ⑩ 検証結果
-  UseCase->>Domain: ⑪ ポリシー名更新
-  Domain->>Domain: ⑫ 入力値検証
-  Domain-->>UseCase: ⑬ 更新済みポリシー
-  UseCase->>Repository: ⑭ ポリシー更新
-  Repository-->>UseCase: ⑮ 更新結果
-  UseCase-->>Handler: ⑯ 処理結果
-  Handler-->>Client: ⑰ レスポンス
+  Client->>Middleware: ① ポリシー更新リクエスト
+  Middleware->>Middleware: ② 認証・認可
+  Middleware->>Handler: ③ 認可結果
+  Handler->>UseCase: ④ ポリシーID・アカウントID・更新内容
+  UseCase->>Repository: ⑤ ポリシー取得
+  Repository-->>UseCase: ⑥ 取得結果
+  UseCase->>Domain: ⑦ ルール更新
+  Domain-->>UseCase: ⑧ 更新済みポリシー
+  UseCase->>Domain: ⑨ ルール検証
+  Domain->>Repository: ⑩ サービス・アクション取得
+  Repository-->>Domain: ⑪ 取得結果
+  Domain-->>UseCase: ⑫ 検証結果
+  UseCase->>Domain: ⑬ ポリシー名更新
+  Domain->>Domain: ⑭ 入力値検証
+  Domain-->>UseCase: ⑮ 更新済みポリシー
+  UseCase->>Repository: ⑯ ポリシー更新
+  Repository-->>UseCase: ⑰ 更新結果
+  UseCase-->>Handler: ⑱ 処理結果
+  Handler-->>Client: ⑲ レスポンス
 ```
 
 #### 2.4.2. ハンドラー処理
@@ -198,12 +217,13 @@ sequenceDiagram
 1. リクエストを受け付ける
 2. パスパラメータからポリシーIDを取得する
 3. リクエストからポリシー名及び許可ルールを取得する
-4. ポリシー更新ユースケースを呼び出す
-5. 処理結果に応じたレスポンスを返却する
+4. 認証・認可ミドルウェアからアカウントIDを取得する
+5. ポリシー更新ユースケースを呼び出す
+6. 処理結果に応じたレスポンスを返却する
 
 #### 2.4.3. ユースケース処理
 
-1. ポリシーID、ポリシー名及び許可ルールを受け取る
+1. ポリシーID、ポリシー名、許可ルール及びアカウントIDを受け取る
 2. ポリシーを取得する
 3. 対象のポリシーが存在しない場合はエラーとする
 4. ルールを更新する
@@ -233,7 +253,7 @@ sequenceDiagram
 
 #### 2.4.5. リポジトリ処理
 
-1. ポリシーを取得する
+1. 指定されたID及びアカウントIDに対応するポリシーを取得する
 2. サービス・アクションを取得する
 3. 受け取ったポリシーを永続化する
 4. 登録結果を返却する
@@ -242,7 +262,7 @@ sequenceDiagram
 
 #### 2.5.1. 処理概要
 
-指定されたIDに対応するポリシーを削除する.
+指定されたID及び呼び出し元のアカウントIDに対応するポリシーを削除する.
 
 ポリシーの削除に伴い、対象ポリシーに関連付けられているエージェントとの割り当ても削除する.
 
@@ -251,32 +271,36 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
   participant Client as クライアント
+  participant Middleware as 認証・認可ミドルウェア
   participant Handler as ハンドラー
   participant UseCase as ユースケース
   participant Repository as リポジトリ
 
-  Client->>Handler: ① ポリシー削除リクエスト
-  Handler->>UseCase: ② ポリシーID
-  UseCase->>Repository: ③ ポリシー取得
-  Repository-->>UseCase: ④ 取得結果
-  UseCase->>Repository: ⑤ 割り当て情報削除
-  Repository-->>UseCase: ⑥ 削除結果
-  UseCase->>Repository: ⑦ ポリシー削除
+  Client->>Middleware: ① ポリシー削除リクエスト
+  Middleware->>Middleware: ② 認証・認可
+  Middleware->>Handler: ③ 認可結果
+  Handler->>UseCase: ④ ポリシーID・アカウントID
+  UseCase->>Repository: ⑤ ポリシー取得
+  Repository-->>UseCase: ⑥ 取得結果
+  UseCase->>Repository: ⑦ 割り当て情報削除
   Repository-->>UseCase: ⑧ 削除結果
-  UseCase-->>Handler: ⑨ 処理結果
-  Handler-->>Client: ⑩ レスポンス
+  UseCase->>Repository: ⑨ ポリシー削除
+  Repository-->>UseCase: ⑩ 削除結果
+  UseCase-->>Handler: ⑪ 処理結果
+  Handler-->>Client: ⑫ レスポンス
 ```
 
 #### 2.5.2. ハンドラー処理
 
 1. リクエストを受け付ける
 2. パスパラメータからポリシーIDを取得する
-3. ポリシー削除ユースケースを呼び出す
-4. 処理結果に応じたレスポンスを返却する
+3. 認証・認可ミドルウェアからアカウントIDを取得する
+4. ポリシー削除ユースケースを呼び出す
+5. 処理結果に応じたレスポンスを返却する
 
 #### 2.5.3. ユースケース処理
 
-1. ポリシーIDを受け取る
+1. ポリシーID及びアカウントIDを受け取る
 2. 削除対象のポリシーを取得する
 3. 対象のポリシーが存在しない場合はエラーとする
 4. エージェントとの割り当て情報を削除する
@@ -285,7 +309,7 @@ sequenceDiagram
 
 #### 2.5.4. リポジトリ処理
 
-1. ポリシーを取得する
+1. 指定されたID及びアカウントIDに対応するポリシーを取得する
 2. 指定されたポリシーに関連する割り当てを削除する
 3. 受け取ったポリシーを削除する
 4. 削除結果を返却する
@@ -294,37 +318,42 @@ sequenceDiagram
 
 #### 2.6.1. 処理概要
 
-登録されているポリシーの一覧を取得する.
+指定されたアカウントIDに登録されているポリシーの一覧を取得する.
 
 ```mermaid
 sequenceDiagram
   participant Client as クライアント
+  participant Middleware as 認証・認可ミドルウェア
   participant Handler as ハンドラー
   participant UseCase as ユースケース
   participant Repository as リポジトリ
 
-  Client->>Handler: ① ポリシー一覧取得リクエスト
-  Handler->>UseCase: ② ポリシー一覧取得
-  UseCase->>Repository: ③ ポリシー一覧取得
-  Repository-->>UseCase: ④ 取得結果
-  UseCase-->>Handler: ⑤ 処理結果
-  Handler-->>Client: ⑥ レスポンス
+  Client->>Middleware: ① ポリシー一覧取得リクエスト
+  Middleware->>Middleware: ② 認証・認可
+  Middleware->>Handler: ③ 認可結果
+  Handler->>UseCase: ④ アカウントID
+  UseCase->>Repository: ⑤ ポリシー一覧取得
+  Repository-->>UseCase: ⑥ 取得結果
+  UseCase-->>Handler: ⑦ 処理結果
+  Handler-->>Client: ⑧ レスポンス
 ```
 
 #### 2.6.2. ハンドラー処理
 
 1. リクエストを受け付ける
-2. ポリシー一覧取得ユースケースを呼び出す
-3. 処理結果に応じたレスポンスを返却する
+2. 認証・認可ミドルウェアからアカウントIDを取得する
+3. ポリシー一覧取得ユースケースを呼び出す
+4. 処理結果に応じたレスポンスを返却する
 
 #### 2.6.3. ユースケース処理
 
-1. ポリシー一覧を取得する
-2. 取得したポリシー一覧を返却する
+1. アカウントIDを受け取る
+2. ポリシー一覧を取得する
+3. 取得したポリシー一覧を返却する
 
 #### 2.6.4. リポジトリ処理
 
-1. 登録されているポリシー一覧を取得する
+1. 指定されたアカウントIDに登録されているポリシー一覧を取得する
 2. 取得した情報をドメインオブジェクトに変換して返却する
 
 > [!NOTE]
@@ -337,6 +366,11 @@ sequenceDiagram
 - 許可ルールは1件以上定義する
 - 存在しないサービス及びアクションを許可ルールに指定できない
 - アクションは、必ず指定されたサービスに所属していること
+- ポリシーの所有者は、作成時の呼び出し元のアカウントIDとする
+- ポリシーの所有者情報は作成後の変更を禁止する
+- ポリシーの取得・更新・削除は、呼び出し元IDと対象ポリシーの所有者が一致する場合のみ許可する
+- ポリシーの作成・一覧取得は、認可に成功した場合のみ許可する
+- ポリシーの所有者情報を永続化する
 - ポリシーの更新時には、許可ルールをすべて指定し、既存の定義を置き換える
 - ポリシーの削除時には、関連するエージェントとの割り当て情報も削除する
 - ポリシー及びエージェントとの割り当て情報の整合性を維持する
@@ -346,4 +380,4 @@ sequenceDiagram
 
 ---
 
-**最終更新日**: 2026/12/03
+**最終更新日**: 2026/12/17
