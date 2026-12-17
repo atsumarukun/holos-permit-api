@@ -46,11 +46,13 @@ erDiagram
 
   policies {
     CHAR id PK
+    CHAR account_id
     VARCHAR name
   }
 
   agents {
     CHAR id PK
+    CHAR account_id
     VARCHAR name
   }
 
@@ -156,6 +158,7 @@ erDiagram
 | カラム名 | データ型 | NOT NULL | 既定値 | 制約 | 説明 |
 | ----- | ----- | :-----: | -----| ----- | ----- |
 | id | CHAR(36) | ○ | - | PK | ID |
+| account_id | CHAR(36) | ○ | - | - | アカウントID |
 | name | VARCHAR(255) | ○ | - | - | ポリシー名 |
 | created_at | DATETIME(6) | ○ | CURRENT_TIMESTAMP(6) | - | 作成日時 |
 | updated_at | DATETIME(6) | ○ | CURRENT_TIMESTAMP(6)<br />ON UPDATE CURRENT_TIMESTAMP(6) | - | 更新日時 |
@@ -166,6 +169,7 @@ erDiagram
 | キー | インデックス名 | カラム名 |
 | ----- | ----- | ----- |
 | PK | - | id |
+| IDX | idx_policies_account_id | account_id |
 
 
 ### 2.5. agents
@@ -173,6 +177,7 @@ erDiagram
 | カラム名 | データ型 | NOT NULL | 既定値 | 制約 | 説明 |
 | ----- | ----- | :-----: | -----| ----- | ----- |
 | id | CHAR(36) | ○ | - | PK | ID |
+| account_id | CHAR(36) | ○ | - | - | アカウントID |
 | name | VARCHAR(255) | ○ | - | - | エージェント名 |
 | created_at | DATETIME(6) | ○ | CURRENT_TIMESTAMP(6) | - | 作成日時 |
 | updated_at | DATETIME(6) | ○ | CURRENT_TIMESTAMP(6)<br />ON UPDATE CURRENT_TIMESTAMP(6) | - | 更新日時 |
@@ -183,6 +188,7 @@ erDiagram
 | キー | インデックス名 | カラム名 |
 | ----- | ----- | ----- |
 | PK | - | id |
+| IDX | idx_agents_account_id | account_id |
 
 ### 2.6. policy_assignments
 
@@ -235,4 +241,4 @@ erDiagram
 
 ---
 
-**最終更新日**: 2026/12/03
+**最終更新日**: 2026/12/17
