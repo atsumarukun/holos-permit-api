@@ -22,6 +22,8 @@
 - エージェントの入力検証
 - エージェントとポリシーの関連付け
 - エージェント削除時のポリシー割り当て及び認証情報の削除
+- エージェントの所有者管理
+- エージェント操作時の所有者検証
 
 #### 1.3.2. 除外項目
 
@@ -33,6 +35,10 @@
 ### 2.1. 処理概要
 
 エージェントに関するリクエストを受け付け、エージェントの作成・取得・更新・削除・一覧取得を行う.
+
+エージェントに対するすべての操作は、認可に成功した場合のみ許可する. 認可処理は認証・認可ミドルウェアで実施し、認可に成功したリクエストのみハンドラーで受け付ける.
+
+エージェントの作成時には、呼び出し元のアカウントIDを所有者として登録する. エージェントの取得・更新・削除では、エージェントID及び呼び出し元のアカウントIDを条件として対象エージェントを取得する. これにより、所有者以外による操作を禁止する.
 
 エージェントの作成及び更新では、入力されたエージェント名及びポリシーの割り当て情報を検証し、問題がなければエージェントを保存する.
 
@@ -48,6 +54,8 @@
 
 エージェント作成リクエストを受け付け、入力内容を検証したうえでエージェントを登録する.
 
+エージェントの作成時には、呼び出し元のアカウントIDを所有者として設定する.
+
 ポリシーが指定されている場合は、指定されたすべてのポリシーの存在を確認する. ポリシーが重複して指定されている場合は、重複を除去して登録する.
 
 **シーケンス図**
@@ -55,32 +63,36 @@
 ```mermaid
 sequenceDiagram
   participant Client as クライアント
+  participant Middleware as 認証・認可ミドルウェア
   participant Handler as ハンドラー
   participant UseCase as ユースケース
   participant Domain as ドメイン
   participant Repository as リポジトリ
 
-  Client->>Handler: ① エージェント作成リクエスト
-  Handler->>UseCase: ② エージェント作成
-  UseCase->>Domain: ③ エージェント生成
-  Domain->>Domain: ④ ID生成・入力値検証
-  Domain-->>UseCase: ⑤ エージェントオブジェクト
-  UseCase->>Domain: ⑥ ポリシー検証
-  Domain->>Repository: ⑦ ポリシー取得
-  Repository-->>Domain: ⑧ 取得結果
-  Domain->>UseCase: ⑨ 検証結果
-  UseCase->>Repository: ⑩ エージェント・割り当て情報登録
-  Repository-->>UseCase: ⑪ 登録結果
-  UseCase-->>Handler: ⑫ 処理結果
-  Handler-->>Client: ⑬ レスポンス
+  Client->>Middleware: ① エージェント作成リクエスト
+  Middleware->>Middleware: ② 認証・認可
+  Middleware->>Handler: ③ 認可結果
+  Handler->>UseCase: ④ アカウントID・作成内容
+  UseCase->>Domain: ⑤ エージェント生成
+  Domain->>Domain: ⑥ ID生成・入力値検証
+  Domain-->>UseCase: ⑦ エージェントオブジェクト
+  UseCase->>Domain: ⑧ ポリシー検証
+  Domain->>Repository: ⑨ ポリシー取得
+  Repository-->>Domain: ⑩ 取得結果
+  Domain->>UseCase: ⑪ 検証結果
+  UseCase->>Repository: ⑫ エージェント・割り当て情報登録
+  Repository-->>UseCase: ⑬ 登録結果
+  UseCase-->>Handler: ⑭ 処理結果
+  Handler-->>Client: ⑮ レスポンス
 ```
 
 #### 2.2.2. ハンドラー処理
 
 1. リクエストを受け付ける
 2. リクエストからエージェント名及びポリシーID一覧を取得する
-3. エージェント作成ユースケースを呼び出す
-4. 処理結果に応じたレスポンスを返却する
+3. 認証・認可ミドルウェアからアカウントIDを取得する
+4. エージェント作成ユースケースを呼び出す
+5. 処理結果に応じたレスポンスを返却する
 
 #### 2.2.3. ユースケース処理
 
@@ -117,7 +129,7 @@ sequenceDiagram
 
 #### 2.3.1. 処理概要
 
-指定されたIDに対応するエージェントを取得する.
+指定されたID及び呼び出し元のアカウントIDに対応するエージェントを取得する.
 
 取得情報には、エージェントに割り当てられているポリシーの情報を含める.
 
@@ -126,37 +138,41 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
   participant Client as クライアント
+  participant Middleware as 認証・認可ミドルウェア
   participant Handler as ハンドラー
   participant UseCase as ユースケース
   participant Repository as リポジトリ
 
-  Client->>Handler: ① エージェント取得リクエスト
-  Handler->>UseCase: ② エージェントID
-  UseCase->>Repository: ③ エージェント・割り当て情報取得
-  Repository-->>UseCase: ④ 取得結果
-  UseCase->>Repository: ⑤ ポリシー情報取得
+  Client->>Middleware: ① エージェント取得リクエスト
+  Middleware->>Middleware: ② 認証・認可
+  Middleware->>Handler: ③ 認可結果
+  Handler->>UseCase: ④ エージェントID・アカウントID
+  UseCase->>Repository: ⑤ エージェント・割り当て情報取得
   Repository-->>UseCase: ⑥ 取得結果
-  UseCase-->>Handler: ⑦ 処理結果
-  Handler-->>Client: ⑧ レスポンス
+  UseCase->>Repository: ⑦ ポリシー情報取得
+  Repository-->>UseCase: ⑧ 取得結果
+  UseCase-->>Handler: ⑨ 処理結果
+  Handler-->>Client: ⑩ レスポンス
 ```
 
 #### 2.3.2. ハンドラー処理
 
 1. リクエストを受け付ける
 2. パスパラメータからエージェントIDを取得する
-3. エージェント取得ユースケースを呼び出す
-4. 処理結果に応じたレスポンスを返却する
+3. 認証・認可ミドルウェアからアカウントIDを取得する
+4. エージェント取得ユースケースを呼び出す
+5. 処理結果に応じたレスポンスを返却する
 
 #### 2.3.3. ユースケース処理
 
-1. エージェントIDを受け取る
+1. エージェントID及びアカウントIDを受け取る
 2. 対象のエージェントを取得する
 3. 対象のエージェントが存在しない場合はエラーとする
 4. 取得したエージェントを返却する
 
 #### 2.3.4. リポジトリ処理
 
-1. 指定されたIDに対応するエージェントを取得する
+1. 指定されたID及びアカウントIDに対応するエージェントを取得する
 2. エージェントに関連付けられているポリシーの割り当て情報を取得する
 3. エージェントに関連付けられているポリシーを取得する
 4. 取得した情報をドメインオブジェクトに変換して返却する
@@ -165,7 +181,9 @@ sequenceDiagram
 
 #### 2.4.1. 処理概要
 
-指定されたIDに対応するエージェントを更新する.
+指定されたID及び呼び出し元のアカウントIDに対応するエージェントを取得し、更新する.
+
+対象のエージェントが存在しない場合、更新処理を失敗とする.
 
 更新時には、エージェント名及びポリシーの割り当て情報を指定し、既存の情報を指定された内容に置き換える.
 
@@ -176,26 +194,29 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
   participant Client as クライアント
+  participant Middleware as 認証・認可ミドルウェア
   participant Handler as ハンドラー
   participant UseCase as ユースケース
   participant Domain as ドメイン
   participant Repository as リポジトリ
 
-  Client->>Handler: ① エージェント更新リクエスト
-  Handler->>UseCase: ② エージェントID・更新内容
-  UseCase->>Repository: ③ エージェント取得
-  Repository-->>UseCase: ④ 取得結果
-  UseCase->>Domain: ⑤ エージェント名・割り当て情報更新
-  Domain->>Domain: ⑥ 入力値検証
-  Domain-->>UseCase: ⑦ 更新済みエージェント
-  UseCase->>Domain: ⑧ ポリシー検証
-  Domain->>Repository: ⑨ ポリシー取得
-  Repository-->>Domain: ⑩ 取得結果
-  Domain->>UseCase: ⑪ 検証結果
-  UseCase->>Repository: ⑫ エージェント更新
-  Repository-->>UseCase: ⑬ 更新結果
-  UseCase-->>Handler: ⑭ 処理結果
-  Handler-->>Client: ⑮ レスポンス
+  Client->>Middleware: ① エージェント更新リクエスト
+  Middleware->>Middleware: ② 認証・認可
+  Middleware->>Handler: ③ 認可結果
+  Handler->>UseCase: ④ エージェントID・アカウントID・更新内容
+  UseCase->>Repository: ⑤ エージェント取得
+  Repository-->>UseCase: ⑥ 取得結果
+  UseCase->>Domain: ⑦ エージェント名・割り当て情報更新
+  Domain->>Domain: ⑧ 入力値検証
+  Domain-->>UseCase: ⑨ 更新済みエージェント
+  UseCase->>Domain: ⑩ ポリシー検証
+  Domain->>Repository: ⑪ ポリシー取得
+  Repository-->>Domain: ⑫ 取得結果
+  Domain->>UseCase: ⑬ 検証結果
+  UseCase->>Repository: ⑭ エージェント更新
+  Repository-->>UseCase: ⑮ 更新結果
+  UseCase-->>Handler: ⑯ 処理結果
+  Handler-->>Client: ⑰ レスポンス
 ```
 
 #### 2.4.2. ハンドラー処理
@@ -203,12 +224,13 @@ sequenceDiagram
 1. リクエストを受け付ける
 2. パスパラメータからエージェントIDを取得する
 3. リクエストからエージェント名及びポリシーID一覧を取得する
-4. エージェント更新ユースケースを呼び出す
-5. 処理結果に応じたレスポンスを返却する
+4. 認証・認可ミドルウェアからアカウントIDを取得する
+5. エージェント更新ユースケースを呼び出す
+6. 処理結果に応じたレスポンスを返却する
 
 #### 2.4.3. ユースケース処理
 
-1. エージェントID、エージェント名及びポリシーID一覧を受け取る
+1. エージェントID、エージェント名、ポリシーID一覧及びアカウントIDを受け取る
 2. 更新対象のエージェントを取得する
 3. 対象のエージェントが存在しない場合はエラーとする
 4. エージェント名・ポリシーの割り当て情報を更新する
@@ -230,7 +252,7 @@ sequenceDiagram
 
 #### 2.4.5. リポジトリ処理
 
-1. エージェントを取得する
+1. 指定されたID及びアカウントIDに対応するエージェントを取得する
 2. 指定されたポリシーを取得する
 3. 既存のポリシー割り当て情報を削除する
 4. エージェント情報を更新する
@@ -244,7 +266,9 @@ sequenceDiagram
 
 #### 2.5.1. 処理概要
 
-指定されたIDに対応するエージェントを削除する.
+指定されたID及び呼び出し元のアカウントIDに対応するエージェントを削除する.
+
+対象のエージェントが存在しない場合、削除処理を失敗とする.
 
 エージェントの削除に伴い、対象エージェントに関連付けられているポリシーの割り当て情報及び認証情報も削除する.
 
@@ -256,32 +280,36 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
   participant Client as クライアント
+  participant Middleware as 認証・認可ミドルウェア
   participant Handler as ハンドラー
   participant UseCase as ユースケース
   participant Repository as リポジトリ
 
-  Client->>Handler: ① エージェント削除リクエスト
-  Handler->>UseCase: ② エージェントID
-  UseCase->>Repository: ③ エージェント取得
-  Repository-->>UseCase: ④ 取得結果
-  UseCase->>Repository: ⑤ 認証情報取得
+  Client->>Middleware: ① エージェント削除リクエスト
+  Middleware->>Middleware: ② 認証・認可
+  Middleware->>Handler: ③ 認可結果
+  Handler->>UseCase: ④ エージェントID・アカウントID
+  UseCase->>Repository: ⑤ エージェント取得
   Repository-->>UseCase: ⑥ 取得結果
-  UseCase->>Repository: ⑦ 認証情報の削除
-  Repository->>UseCase: ⑧ 削除結果
-  UseCase->>Repository: ⑨ ポリシー割り当て情報の削除
+  UseCase->>Repository: ⑦ 認証情報取得
+  Repository-->>UseCase: ⑧ 取得結果
+  UseCase->>Repository: ⑨ 認証情報の削除
   Repository->>UseCase: ⑩ 削除結果
-  UseCase->>Repository: ⑪ エージェントの削除
-  Repository-->>UseCase: ⑫ 削除結果
-  UseCase-->>Handler: ⑬ 処理結果
-  Handler-->>Client: ⑭ レスポンス
+  UseCase->>Repository: ⑪ ポリシー割り当て情報の削除
+  Repository->>UseCase: ⑫ 削除結果
+  UseCase->>Repository: ⑬ エージェントの削除
+  Repository-->>UseCase: ⑭ 削除結果
+  UseCase-->>Handler: ⑮ 処理結果
+  Handler-->>Client: ⑯ レスポンス
 ```
 
 #### 2.5.2. ハンドラー処理
 
 1. リクエストを受け付ける
 2. パスパラメータからエージェントIDを取得する
-3. エージェント削除ユースケースを呼び出す
-4. 処理結果に応じたレスポンスを返却する
+3. 認証・認可ミドルウェアからアカウントIDを取得する
+4. エージェント削除ユースケースを呼び出す
+5. 処理結果に応じたレスポンスを返却する
 
 #### 2.5.3. ユースケース処理
 
@@ -296,7 +324,7 @@ sequenceDiagram
 
 #### 2.5.4. リポジトリ処理
 
-1. エージェントを取得する
+1. 指定されたID及びアカウントIDに対応するエージェントを取得する
 2. 認証情報を取得する
 3. 指定された認証情報を削除する
 4. 指定されたエージェントに関連するポリシーの割り当て情報を削除する
@@ -310,30 +338,34 @@ sequenceDiagram
 
 #### 2.6.1. 処理概要
 
-登録されているエージェントの一覧を取得する.
+指定されたアカウントIDに登録されているエージェントの一覧を取得する.
 
 取得情報には、エージェントに割り当てられているポリシーの情報を含めない.
 
 ```mermaid
 sequenceDiagram
   participant Client as クライアント
+  participant Middleware as 認証・認可ミドルウェア
   participant Handler as ハンドラー
   participant UseCase as ユースケース
   participant Repository as リポジトリ
 
-  Client->>Handler: ① エージェント一覧取得リクエスト
-  Handler->>UseCase: ② エージェント一覧取得
-  UseCase->>Repository: ③ エージェント一覧取得
-  Repository-->>UseCase: ④ 取得結果
-  UseCase-->>Handler: ⑤ 処理結果
-  Handler-->>Client: ⑥ レスポンス
+  Client->>Middleware: ① エージェント一覧取得リクエスト
+  Middleware->>Middleware: ② 認証・認可
+  Middleware->>Handler: ③ 認可結果
+  Handler->>UseCase: ④ アカウントID
+  UseCase->>Repository: ⑤ エージェント一覧取得
+  Repository-->>UseCase: ⑥ 取得結果
+  UseCase-->>Handler: ⑦ 処理結果
+  Handler-->>Client: ⑦ レスポンス
 ```
 
 #### 2.6.2. ハンドラー処理
 
 1. リクエストを受け付ける
-2. エージェント一覧取得ユースケースを呼び出す
-3. 処理結果に応じたレスポンスを返却する
+2. 認証・認可ミドルウェアからアカウントIDを取得する
+3. エージェント一覧取得ユースケースを呼び出す
+4. 処理結果に応じたレスポンスを返却する
 
 #### 2.6.3. ユースケース処理
 
@@ -342,7 +374,7 @@ sequenceDiagram
 
 #### 2.6.4. リポジトリ処理
 
-1. 登録されているエージェント一覧を取得する
+1. 指定されたアカウントIDに登録されているエージェント一覧を取得する
 2. 取得した情報をドメインオブジェクトに変換して返却する
 
 > [!NOTE]
@@ -355,6 +387,11 @@ sequenceDiagram
 - 1つのエージェントに複数のポリシーを割り当てることができる
 - エージェントに割り当てるポリシーは、すべて存在する必要がある
 - ポリシーが重複して指定された場合は、重複を除去する
+- エージェントの所有者は、作成時の呼び出し元のアカウントIDとする
+- エージェントの所有者情報は作成後の変更を禁止する
+- エージェントの取得・更新・削除は、呼び出し元IDと対象エージェントの所有者が一致する場合のみ許可する
+- エージェントの作成・一覧取得は、認可に成功した場合のみ許可する
+- エージェントの所有者情報を永続化する
 - エージェントの更新時には、ポリシーの割り当て情報をすべて指定し、既存の割り当て情報を置き換える
 - エージェントの作成時には認証情報を作成しない
 - エージェントの更新によって既存の認証情報を変更する必要はない
@@ -365,4 +402,4 @@ sequenceDiagram
 
 ---
 
-**最終更新日**: 2026/12/06
+**最終更新日**: 2026/12/17
