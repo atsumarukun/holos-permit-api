@@ -21,6 +21,7 @@
 - トークンの生成・削除
 - 認証情報の作成・削除
 - トークンの一意性の保証
+- トークンのハッシュ化及び保存
 - トークンの再生成時における既存トークンの無効化
 
 #### 1.3.2. 除外項目
@@ -42,6 +43,8 @@
 
 トークンの削除では、対象のエージェントに紐づく認証情報を削除することで、トークンを削除する. 削除されたトークンは以降の認証に使用できないものとする.
 
+トークンの生成・削除は、対象エージェントの所有者のみ実行できるものとする. 所有者の確認は、エージェントID及び呼び出し元のアカウントIDを条件としてエージェントを取得することで行う.
+
 ### 2.2. トークンの生成処理
 
 #### 2.2.1. 処理概要
@@ -57,44 +60,48 @@
 ```mermaid
 sequenceDiagram
   participant Client as クライアント
+  participant Middleware as 認証・認可ミドルウェア
   participant Handler as ハンドラー
   participant UseCase as ユースケース
   participant Domain as ドメイン
   participant Repository as リポジトリ
 
-  Client->>Handler: ① トークン生成リクエスト
-  Handler->>UseCase: ② エージェントID
-  UseCase->>Repository: ③ エージェント取得
-  Repository-->>UseCase: ④ 取得結果
-  UseCase->>Repository: ⑤ 認証情報取得
+  Client->>Middleware: ① トークン生成リクエスト
+  Middleware->>Middleware: ② 認証・認可
+  Middleware->>Handler: ③ 認可結果
+  Handler->>UseCase: ④ エージェントID・アカウントID
+  UseCase->>Repository: ⑤ エージェント取得
   Repository-->>UseCase: ⑥ 取得結果
+  UseCase->>Repository: ⑦ 認証情報取得
+  Repository-->>UseCase: ⑧ 取得結果
 
   alt 認証情報が存在する場合
-    UseCase->>Domain: ⑦ トークンの再生成
-    Domain->>Domain: ⑧ トークン生成
-    Domain-->>UseCase: ⑨ トークン更新済み認証情報
+    UseCase->>Domain: ⑨ トークンの再生成
+    Domain->>Domain: ⑩ トークン生成
+    Domain-->>UseCase: ⑪ トークン更新済み認証情報
   else 認証情報が存在しない場合
-    UseCase->>Domain: ⑩ 新規認証情報生成
-    Domain->>Domain: ⑪ ID・トークン値生成
-    Domain-->>UseCase: ⑫ 認証情報オブジェクト
+    UseCase->>Domain: ⑫ 新規認証情報生成
+    Domain->>Domain: ⑬ ID・トークン値生成
+    Domain-->>UseCase: ⑭ 認証情報オブジェクト
   end
 
-  UseCase->>Repository: ⑬ 認証情報保存
-  Repository-->>UseCase: ⑭ 保存結果
-  UseCase-->>Handler: ⑮ 処理結果
-  Handler-->>Client: ⑯ レスポンス
+  UseCase->>Repository: ⑮ 認証情報保存
+  Repository-->>UseCase: ⑯ 保存結果
+  UseCase-->>Handler: ⑰ 処理結果
+  Handler-->>Client: ⑱ レスポンス
 ```
 
 #### 2.2.2. ハンドラー処理
 
 1. リクエストを受け付ける
 2. パスパラメータからエージェントIDを取得する
-3. トークン生成ユースケースを呼び出す
-4. 処理結果に応じたレスポンスを返却する
+3. 認証・認可ミドルウェアからアカウントIDを取得する
+4. トークン生成ユースケースを呼び出す
+5. 処理結果に応じたレスポンスを返却する
 
 #### 2.2.3. ユースケース処理
 
-1. エージェントIDを受け取る
+1. エージェントID及びアカウントIDを受け取る
 2. 対象のエージェントを取得する
 3. 対象のエージェントが存在しない場合はエラーとする
 4. 対象のエージェントに紐づく認証情報を取得する
@@ -118,7 +125,7 @@ sequenceDiagram
 
 #### 2.2.5. リポジトリ処理
 
-1. 指定されたIDに対応するエージェントを取得する
+1. 指定されたID及びアカウントIDに対応するエージェントを取得する
 2. 指定されたエージェントに紐づく認証情報を取得する
 3. 認証情報を保存する
 4. 保存結果を返却する
@@ -139,12 +146,15 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
   participant Client as クライアント
+  participant Middleware as 認証・認可ミドルウェア
   participant Handler as ハンドラー
   participant UseCase as ユースケース
   participant Repository as リポジトリ
 
-  Client->>Handler: ① トークン削除リクエスト
-  Handler->>UseCase: ② エージェントID
+  Client->>Middleware: ① トークン削除リクエスト
+  Middleware->>Middleware: ② 認証・認可
+  Middleware->>Handler: ③ 認可結果
+  Handler->>UseCase: ② エージェントID・アカウントID
   UseCase->>Repository: ③ エージェント取得
   Repository-->>UseCase: ④ 取得結果
   UseCase->>Repository: ⑤ 認証情報取得
@@ -159,12 +169,13 @@ sequenceDiagram
 
 1. リクエストを受け付ける
 2. パスパラメータからエージェントIDを取得する
-3. トークン削除ユースケースを呼び出す
-4. 処理結果に応じたレスポンスを返却する
+3. 認証・認可ミドルウェアからアカウントIDを取得する
+4. トークン削除ユースケースを呼び出す
+5. 処理結果に応じたレスポンスを返却する
 
 #### 2.3.3. ユースケース処理
 
-1. エージェントIDを受け取る
+1. エージェントID及びアカウントIDを受け取る
 2. 対象のエージェントを取得する
 3. 対象のエージェントが存在しない場合はエラーとする
 4. 対象のエージェントに紐づく認証情報を取得する
@@ -174,7 +185,7 @@ sequenceDiagram
 
 #### 2.3.4. リポジトリ処理
 
-1. エージェントを取得する
+1. 指定されたID及びアカウントIDに対応するエージェントを取得する
 2. 対象のエージェントに紐づく認証情報を取得する
 3. 認証情報を削除する
 4. 削除結果を返却する
@@ -191,7 +202,8 @@ sequenceDiagram
 - トークンの再生成時には、既存のトークンを新しいトークンで上書きし、上書き前のトークンを無効化する
 - トークンの削除時には、対象の認証情報及びトークンをデータベースから削除する
 - トークンの生成・再生成・削除によって、対象エージェントの情報は変更しない
+- 所有者の確認には、エージェントID及び呼び出し元のアカウントIDを使用する
 
 ---
 
-**最終更新日**: 2026/12/06
+**最終更新日**: 2026/12/17
