@@ -8,7 +8,8 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e #v7.0.0
@@ -25,7 +26,8 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e #v7.0.0
@@ -35,3 +37,61 @@ jobs:
 
       - name: Run test
         run: go test ./...
+
+  migrate:
+    runs-on: ubuntu-latest
+
+    services:
+      permit-db:
+        image: mysql:9.7.4@sha256:df90258da46f6e7ff8574ff84f17618aba0765cac749928299c69fd4e7cb8ad8
+        ports:
+          - 3306:3306
+        env:
+          TZ: UTC
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_USER: developer
+          MYSQL_PASSWORD: password
+          MYSQL_DATABASE: permit
+        options: >-
+          --health-cmd "mysqladmin ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 3
+
+    env:
+      DATABASE_URL: mysql://developer:password@localhost:3306/permit
+      MIGRATIONS_PATH: db/migrations
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Run migration up
+        run: |
+          docker run --rm \
+            --network host \
+            -v "$GITHUB_WORKSPACE/$MIGRATIONS_PATH:/migrations:ro" \
+            migrate/migrate:v4.20.1@sha256:76cc2074cb6642631f34a898ced71e6aeaa6b1a4d78c4daa743275a22e0c5be7 \
+            -path=/migrations \
+            -database "$DATABASE_URL" \
+            up
+
+      - name: Run migration down
+        run: |
+          docker run --rm \
+            --network host \
+            -v "$GITHUB_WORKSPACE/$MIGRATIONS_PATH:/migrations:ro" \
+            migrate/migrate:v4.20.1@sha256:76cc2074cb6642631f34a898ced71e6aeaa6b1a4d78c4daa743275a22e0c5be7 \
+            -path=/migrations \
+            -database "$DATABASE_URL" \
+            down -all
+
+      - name: Run migration re-up
+        run: |
+          docker run --rm \
+            --network host \
+            -v "$GITHUB_WORKSPACE/$MIGRATIONS_PATH:/migrations:ro" \
+            migrate/migrate:v4.20.1@sha256:76cc2074cb6642631f34a898ced71e6aeaa6b1a4d78c4daa743275a22e0c5be7 \
+            -path=/migrations \
+            -database "$DATABASE_URL" \
+            up
