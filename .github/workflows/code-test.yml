@@ -59,7 +59,7 @@ jobs:
           --health-retries 3
 
     env:
-      DATABASE_URL: mysql://developer:password@127.0.0.1:3306/permit
+      DATABASE_URL: mysql://developer:password@tcp(permit-db:3306)/permit
       MIGRATIONS_PATH: db/migrations
 
     steps:
@@ -69,7 +69,6 @@ jobs:
       - name: Run migration up
         run: |
           docker run --rm \
-            --network host \
             -v "$GITHUB_WORKSPACE/$MIGRATIONS_PATH:/migrations:ro" \
             migrate/migrate:v4.20.1@sha256:76cc2074cb6642631f34a898ced71e6aeaa6b1a4d78c4daa743275a22e0c5be7 \
             -path=/migrations \
@@ -79,7 +78,6 @@ jobs:
       - name: Run migration down
         run: |
           docker run --rm \
-            --network host \
             -v "$GITHUB_WORKSPACE/$MIGRATIONS_PATH:/migrations:ro" \
             migrate/migrate:v4.20.1@sha256:76cc2074cb6642631f34a898ced71e6aeaa6b1a4d78c4daa743275a22e0c5be7 \
             -path=/migrations \
@@ -89,7 +87,6 @@ jobs:
       - name: Run migration re-up
         run: |
           docker run --rm \
-            --network host \
             -v "$GITHUB_WORKSPACE/$MIGRATIONS_PATH:/migrations:ro" \
             migrate/migrate:v4.20.1@sha256:76cc2074cb6642631f34a898ced71e6aeaa6b1a4d78c4daa743275a22e0c5be7 \
             -path=/migrations \
