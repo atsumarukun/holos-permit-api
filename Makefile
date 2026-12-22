@@ -18,6 +18,10 @@ migrate/up: ## マイグレーションを適用する.
 migrate/down: ## マイグレーションをロールバックする.（steps=<N|all>）
 	@migrate -path db/migrations -database "mysql://$(DATABASE_USER):$(DATABASE_PASSWORD)@tcp($(DATABASE_HOST):$(DATABASE_PORT))/$(DATABASE_NAME)" down $(if $(filter all,$(steps)),-all,$(steps))
 
+.PHONY: generate
+generate: ## 生成処理を実行する.
+	@go generate ./...
+
 .PHONY: lint
 lint: ## Lintを実行する.
 	@golangci-lint run ./...
