@@ -59,7 +59,7 @@ jobs:
           --health-retries 3
 
     env:
-      DATABASE_URL: mysql://developer:password@localhost:3306/permit
+      DATABASE_URL: mysql://developer:password@127.0.0.1:3306/permit
       MIGRATIONS_PATH: db/migrations
 
     steps:
